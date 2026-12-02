@@ -8,15 +8,15 @@ import 'package:flutter/material.dart';
 ///   - tab to the RIGHT (e.g. Home -> Lessons)   : page moves to the left
 ///   - same tab (e.g. Chapters -> Lessons)       : fade only
 ///
-/// Eco Mode: no animation at all (instant page change, zero duration),
+/// noAnimations technique: no animation at all (instant page change, zero duration),
 /// so no animation frames are drawn.
 Route<T> tabRoute<T>({
   required Widget page,
-  required bool ecoMode,
+  required bool noAnimation,
   required int fromIndex,
   required int toIndex,
 }) {
-  if (ecoMode) {
+  if (noAnimation) {
     return PageRouteBuilder<T>(
       pageBuilder: (_, __, ___) => page,
       transitionDuration: Duration.zero,

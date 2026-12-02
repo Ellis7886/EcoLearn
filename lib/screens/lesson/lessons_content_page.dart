@@ -34,7 +34,7 @@ class _LessonsContentPageState extends State<LessonsContentPage>{
 
   int refreshCounter = 0;
   List<Map<String, dynamic>> sqliteChapters = [];
-  bool? _lastEcoMode;
+  bool? _lastLocalData;
 
   // Created once, not inside build()
   Stream<QuerySnapshot>? _chaptersStream;
@@ -50,13 +50,13 @@ class _LessonsContentPageState extends State<LessonsContentPage>{
       listen: false,
     );
 
-    if (_lastEcoMode == settings.ecoMode) {
+    if (_lastLocalData == settings.useLocalData) {
       return;
     }
 
-    _lastEcoMode = settings.ecoMode;
+    _lastLocalData = settings.useLocalData;
 
-    if (settings.ecoMode) {
+    if (settings.useLocalData) {
       _chaptersStream = null;
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -85,7 +85,6 @@ class _LessonsContentPageState extends State<LessonsContentPage>{
 
     PerformanceLogger.finish(
       session,
-      mode: 'Normal',
       operation: 'Load Chapters',
       dataSource: snapshot.metadata.isFromCache
           ? 'Firestore (cache)'
@@ -129,7 +128,6 @@ class _LessonsContentPageState extends State<LessonsContentPage>{
 
     await PerformanceLogger.finish(
       session,
-      mode: 'Eco',
       operation: 'Load Chapters',
       dataSource: source,
       recordCount: chapters.length,
@@ -152,7 +150,6 @@ class _LessonsContentPageState extends State<LessonsContentPage>{
 
       await PerformanceLogger.finish(
         session,
-        mode: 'Eco',
         operation: 'Refresh Chapters',
         dataSource: 'Firestore->SQLite',
         recordCount: chapters.length,
@@ -319,9 +316,7 @@ class _LessonsContentPageState extends State<LessonsContentPage>{
               ),
             ),
             Text(
-              settings.ecoMode
-                  ? 'ECO MODE'
-                  : 'NORMAL MODE',
+              '${settings.modeLabel.toUpperCase()} MODE',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
@@ -339,7 +334,7 @@ class _LessonsContentPageState extends State<LessonsContentPage>{
         onTap: (index) {},
       ),
 
-      body: settings.ecoMode
+      body: settings.useLocalData
           ? buildSQLiteChapters(settings)
           : buildFirebaseChapters(settings),
     );

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 
+import 'config/eco_config.dart';
 import 'firebase_options.dart';
 import 'provider/app_settings.dart';
 import 'services/database_service.dart';
@@ -24,19 +25,28 @@ void main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
+  // Which green techniques are active must be known BEFORE the
+  // first sync and the first frame. An experiment can force a
+  // configuration (see EXPERIMENT.md); otherwise the Eco Mode
+  // switch decides (all techniques on or all off).
+  final experiment = await AppSettings.readExperimentConfig();
+  final settings = AppSettings(experiment: experiment);
+  await settings.loadSettings();
+  debugPrint('Eco config: ${settings.modeLabel} ${settings.config.code}');
+
   // Single listener that uploads unsynced quiz results
   // when the device is online.
   SyncService.instance.start();
 
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => AppSettings(),
+    ChangeNotifierProvider<AppSettings>.value(
+      value: settings,
       child: const EcoLearnApp(),
     ),
   );
 }
 
-// Page transition with no animation (used in Eco Mode)
+// Page transition with no animation (noAnimations technique)
 class _NoTransition extends PageTransitionsBuilder {
   const _NoTransition();
 
@@ -59,7 +69,7 @@ class EcoLearnApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer<AppSettings>(
       builder: (context, settings, child) {
-        // Theme follows the mode: Eco = dark, Normal = light.
+        // darkTheme technique on = dark; off = phone setting.
         final useDark = settings.darkTheme;
 
         return MaterialApp(
@@ -85,8 +95,9 @@ class EcoLearnApp extends StatelessWidget {
           theme: ThemeData(
             brightness: useDark ? Brightness.dark : Brightness.light,
 
-            // No page-transition animations in Eco Mode
-            pageTransitionsTheme: settings.ecoMode
+            // No page-transition animations (noAnimations technique)
+            pageTransitionsTheme:
+                settings.config.has(EcoTechnique.noAnimations)
                 ? const PageTransitionsTheme(
               builders: {
                 TargetPlatform.android: _NoTransition(),

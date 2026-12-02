@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config/eco_config.dart';
 import '../provider/app_settings.dart';
 import '../themes/app_colors.dart';
 import '../helpers/tab_route.dart';
@@ -79,7 +80,8 @@ class BottomNavBar extends StatelessWidget {
             context,
             tabRoute(
               page: pages[index],
-              ecoMode: settings.ecoMode,
+              noAnimation:
+                  settings.config.has(EcoTechnique.noAnimations),
               fromIndex: currentIndex,
               toIndex: index,
             ),
