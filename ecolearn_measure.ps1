@@ -39,7 +39,7 @@ param(
     [switch]$NoWarmUp,
 
     # Screen brightness used during the test (0-255)
-    [int]$Brightness = 1480
+    [int]$Brightness = 1750
 )
 
 $ErrorActionPreference = "Stop"
@@ -57,12 +57,12 @@ $memoryEverySeconds = 5
 # ============================================================
 
 if ($Device -eq "Phone") {
-    $lessonsNavX = 410; $lessonsNavY = 2274
-    $lessonX     = 663; $lessonY     = 574
-    $chapterX    = 785; $chapterY    = 447
-    $videoX      = 596; $videoY      = 716
-    $playX       = 551; $playY       = 1183
-    $backX       = 77;  $backY       = 198
+    $lessonsNavX = 416; $lessonsNavY = 2300
+    $lessonX     = 558; $lessonY     = 533
+    $chapterX    = 560; $chapterY    = 636
+    $videoX      = 561; $videoY      = 1561
+    $playX       = 527; $playY       = 1184
+    $backX       = 87;  $backY       = 224
 } else {
     $lessonsNavX = 418; $lessonsNavY = 2253
     $lessonX     = 504; $lessonY     = 444
