@@ -2,14 +2,16 @@ import 'package:flutter/material.dart';
 
 /// Route used by the bottom navigation bar.
 ///
-/// Normal Mode: fade + slide (300 ms). The new page comes in from
-/// the side of the tapped tab, so it follows the order of the tabs:
-///   - tab to the LEFT  (e.g. Lessons -> Home)   : page moves to the right
-///   - tab to the RIGHT (e.g. Home -> Lessons)   : page moves to the left
-///   - same tab (e.g. Chapters -> Lessons)       : fade only
+/// Normal Mode (noAnimations off): Flutter's default page route
+/// (MaterialPageRoute), the same transition as every other page in
+/// the app. The baseline therefore uses the framework default and no
+/// animation added by the app.
 ///
-/// noAnimations technique: no animation at all (instant page change, zero duration),
-/// so no animation frames are drawn.
+/// noAnimations technique: no animation at all (instant page change,
+/// zero duration), so no transition frames are drawn.
+///
+/// [fromIndex] and [toIndex] are no longer used for the animation;
+/// they are kept so the callers do not have to change.
 Route<T> tabRoute<T>({
   required Widget page,
   required bool noAnimation,
@@ -24,33 +26,5 @@ Route<T> tabRoute<T>({
     );
   }
 
-  // -0.25 = starts a quarter screen to the left, 0.25 = to the right
-  final double startX = toIndex < fromIndex
-      ? -0.25
-      : toIndex > fromIndex
-          ? 0.25
-          : 0.0;
-
-  return PageRouteBuilder<T>(
-    pageBuilder: (_, __, ___) => page,
-    transitionDuration: const Duration(milliseconds: 300),
-    reverseTransitionDuration: const Duration(milliseconds: 300),
-    transitionsBuilder: (_, animation, __, child) {
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeOutCubic,
-      );
-
-      return FadeTransition(
-        opacity: curved,
-        child: SlideTransition(
-          position: Tween<Offset>(
-            begin: Offset(startX, 0),
-            end: Offset.zero,
-          ).animate(curved),
-          child: child,
-        ),
-      );
-    },
-  );
+  return MaterialPageRoute<T>(builder: (_) => page);
 }

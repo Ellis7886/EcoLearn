@@ -41,7 +41,7 @@ param(
     # nothing). Use the image / quiz scenarios for those.
     [string[]]$Techniques = @(
         "localData", "optimisedMedia", "offlineCache",
-        "noAutoplay", "darkTheme", "noAnimations"
+        "darkTheme", "noAnimations"
     ),
 
     [ValidateSet("Full", "OneOn", "LeaveOneOut")]
@@ -81,7 +81,6 @@ $allTechniques = [ordered]@{
     optimisedMedia = "OM"
     offlineCache   = "OC"
     wifiOnlySync   = "WS"
-    noAutoplay     = "NA"
     imageDownscale = "ID"
     darkTheme      = "DT"
     noAnimations   = "AN"
@@ -295,12 +294,9 @@ function Open-VideoScenario {
     # A first open may download the file, so wait longer
     Tap-Screen -X $videoX -Y $videoY -Wait 8
 
-    # Only press play when autoplay is off; pressing it while the
-    # video already plays would PAUSE it.
-    $on = Get-EnabledSet -Config $Config
-    if ($on -contains "noAutoplay") {
-        Tap-Screen -X $playX -Y $playY -Wait 2
-    }
+    # Autoplay is off in every configuration (Chewie default),
+    # so play is always pressed.
+    Tap-Screen -X $playX -Y $playY -Wait 2
 }
 
 # ============================================================

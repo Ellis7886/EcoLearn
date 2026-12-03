@@ -19,17 +19,26 @@ class MaterialOpener {
 
   static final MaterialCacheService _cache = MaterialCacheService();
 
-  static MaterialVariant get currentVariant =>
-      EcoConfig.current.has(EcoTechnique.optimisedMedia)
-          ? MaterialVariant.optimised
-          : MaterialVariant.original;
+  /// The file used for this material.
+  ///
+  /// optimisedMedia uses the optimised file only when the Cloud
+  /// Function made one. It only optimises images and videos, so
+  /// PDFs and audio always use the original file (before, they
+  /// could not be opened when optimisedMedia was on).
+  static MaterialVariant variantFor(Map<String, dynamic> material) {
+    final hasOptimised =
+        (material['eco_file_path'] ?? '').toString().isNotEmpty;
+    return EcoConfig.current.has(EcoTechnique.optimisedMedia) && hasOptimised
+        ? MaterialVariant.optimised
+        : MaterialVariant.original;
+  }
 
   /// Local path if the material can be opened from the phone with
   /// the current configuration, otherwise null (for the
   /// "available offline" icon).
   static Future<String?> cachedPath(Map<String, dynamic> material) async {
     if (!EcoConfig.current.has(EcoTechnique.offlineCache)) return null;
-    return _cache.getCachedPath(material, currentVariant);
+    return _cache.getCachedPath(material, variantFor(material));
   }
 
   /// [onBusy] is called with true while a file is being downloaded
@@ -42,7 +51,7 @@ class MaterialOpener {
     final fileType = (material['type'] ?? '').toString().toLowerCase();
     final title = (material['title'] ?? '').toString();
     final label = EcoConfig.current.label;
-    final variant = currentVariant;
+    final variant = variantFor(material);
     final useCache = EcoConfig.current.has(EcoTechnique.offlineCache);
 
     try {

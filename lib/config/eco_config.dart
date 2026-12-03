@@ -21,9 +21,6 @@ enum EcoTechnique {
   /// (pull-to-refresh still uploads on any connection).
   wifiOnlySync('WS'),
 
-  /// Videos do not start playing on their own.
-  noAutoplay('NA'),
-
   /// Images are decoded at screen width instead of full resolution.
   imageDownscale('ID'),
 
@@ -81,7 +78,7 @@ class EcoConfig {
   String get label => isNormal ? 'Normal' : (isEco ? 'Eco' : 'Ablation');
 
   /// Two letters per technique in a fixed order (".." when off),
-  /// e.g. "LD-OM-OC-..-..-..-DT-..",
+  /// e.g. "LD-OM-OC-..-..-DT-..",
   /// so every log row says exactly which techniques were on.
   String get code => EcoTechnique.values
       .map((t) => has(t) ? t.code : '..')

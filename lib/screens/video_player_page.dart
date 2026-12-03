@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
-import '../config/eco_config.dart';
 import '../services/performance_logger.dart';
 
 class VideoPlayerPage extends StatefulWidget {
@@ -110,9 +109,9 @@ class _VideoPlayerPageState
     // Normal / Eco Mode
     // ========================================
 
-    // noAutoplay technique
-    final bool autoPlay =
-        !EcoConfig.current.has(EcoTechnique.noAutoplay);
+    // No autoplay in BOTH modes. This is Chewie's default, so it is
+    // part of the baseline, not a green technique.
+    const bool autoPlay = false;
 
     _chewieController = ChewieController(
 

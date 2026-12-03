@@ -147,10 +147,8 @@ function Open-VideoScenario {
     # Eco Mode: the first open may download the file, so wait longer
     Tap-Screen -X $videoX -Y $videoY -Wait 8
 
-    if ($Mode -eq "Eco") {
-        # Eco Mode has no autoplay -> press play
-        Tap-Screen -X $playX -Y $playY -Wait 2
-    }
+    # Autoplay is off in both modes (Chewie default) -> press play
+    Tap-Screen -X $playX -Y $playY -Wait 2
 }
 
 # ============================================================

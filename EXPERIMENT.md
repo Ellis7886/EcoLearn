@@ -9,20 +9,21 @@ This file covers two things:
 
 ## 1. The techniques (mode-difference table)
 
-Eco Mode is no longer one switch in the code. It is 8 techniques, and each one can be turned on or off separately (`lib/config/eco_config.dart`). **Normal Mode = all off. Eco Mode = all on.** These are the only differences between the modes. If the code differs anywhere else, that is a bug in the experiment.
+Eco Mode is no longer one switch in the code. It is 7 techniques, and each one can be turned on or off separately (`lib/config/eco_config.dart`). **Normal Mode = all off. Eco Mode = all on.** These are the only differences between the modes. If the code differs anywhere else, that is a bug in the experiment.
 
 | Code | Technique | Normal (off) | Eco (on) | Where in the code | Acts in scenario |
 |---|---|---|---|---|---|
 | LD | `localData` | Live Firestore listeners and reads (Firestore offline cache on, the Android default) | SQLite, synced once, then on pull-to-refresh | lessons, chapters, quiz, take-quiz and profile pages | all |
-| OM | `optimisedMedia` | Original upload (`file_url`) | Optimised file (`eco_file_path`, from the Cloud Function) | `helpers/material_opener.dart` | video, image, PDF |
+| OM | `optimisedMedia` | Original upload (`file_url`) | Optimised file (`eco_file_path`, from the Cloud Function; see MEDIA.md). PDFs and audio have no optimised file, so they always use the original | `helpers/material_opener.dart` | video, image |
 | OC | `offlineCache` | Streamed on every open | Downloaded once, opened from the phone | `helpers/material_opener.dart`, `services/material_cache_service.dart` | video, image, PDF |
 | WS | `wifiOnlySync` | Quiz results uploaded on any connection | Automatic upload on Wi-Fi only | `services/sync_service.dart` | quiz on mobile data |
-| NA | `noAutoplay` | Video autoplays | Video waits for play | `screens/video_player_page.dart` | video |
 | ID | `imageDownscale` | Image decoded at full resolution | Image decoded at screen width | `screens/image_viewer_page.dart` | image |
 | DT | `darkTheme` | Follows the phone setting (Flutter default) | Always dark | `provider/app_settings.dart` | all (OLED only) |
-| AN | `noAnimations` | Animated page and tab transitions | No transitions | `main.dart`, `helpers/tab_route.dart` | navigation |
+| AN | `noAnimations` | Flutter's default page transition, for every page including the bottom tabs | No transitions | `main.dart`, `helpers/tab_route.dart` | navigation |
 
 OM and OC used to be a single Eco branch. They are now independent, so all four combinations exist (original or optimised, streamed or cached).
+
+**Not a technique: video autoplay.** Autoplay is off in both modes, because that is Chewie's default. An earlier version had autoplay on in Normal Mode and counted turning it off as a green technique (`noAutoplay`). That made the baseline worse than the library default, so it was removed.
 
 ---
 
@@ -33,25 +34,20 @@ OM and OC used to be a single Eco branch. They are now independent, so all four 
 | Setting in Normal Mode | Framework default? | Risk | Action |
 |---|---|---|---|
 | Light theme forced, even when the phone is in dark mode | No. Flutter's default is to follow the phone | Inflated the dark-theme saving | **Fixed:** Normal now follows the phone. For measurements, set the phone to light mode |
-| Video **autoplay on** | No. Chewie's `autoPlay` defaults to `false` | **Strawman:** Normal switches on something wasteful that the library leaves off | **Your decision**, see 2.2 |
-| Custom 300 ms fade + slide on every bottom-tab change | No. This is an extra animation added by the app | Mild strawman for `noAnimations` | **Your decision**, see 2.2 |
+| Video **autoplay on** | No. Chewie's `autoPlay` defaults to `false` | **Strawman:** Normal switched on something wasteful that the library leaves off | **Fixed:** autoplay off in both modes; `noAutoplay` removed as a technique |
+| Custom 300 ms fade + slide on every bottom-tab change | No. This is an extra animation added by the app | Mild strawman for `noAnimations` | **Fixed:** tabs use Flutter's default `MaterialPageRoute` transition, like every other page |
 | Images re-downloaded with `http.get` on every open (no disk cache); PDFs streamed on every open | Yes. `http` and `Image.network` have no disk cache | Fair under a "defaults" baseline; open to challenge if real apps usually cache images | Settle it with the survey (2.3) |
 | Live Firestore listeners | Yes, and common in Flutter/Firebase tutorials | Fair. Note that Firestore already caches data locally in Normal Mode, so `localData` saves less than "SQLite vs network" suggests | State this in the thesis |
-| Optimised files are made by a Cloud Function that is not in the repository | n/a | **Not reproducible.** An examiner cannot tell how much smaller the files are or why | Document the settings: image width and quality, video resolution and bitrate, PDF compression, and the size of every test file in both versions |
+| Optimised files are made by a Cloud Function that was not documented | n/a | **Not reproducible.** An examiner cannot tell how much smaller the files are or why | **Settings documented** in MEDIA.md. Still to do: run `media_report.js` and put the size table in the thesis appendix |
 
 **Other issue (not a baseline problem, but it affects measurements):** `bottom_nav_bar.dart` calls `Navigator.push` on every tab tap, so the route stack grows for the whole session. Memory then keeps rising during long real-world use, such as the usability study. The ablation script restarts the app for every run, so the ablation results are not affected.
 
-### 2.2 Decisions you need to make
+### 2.2 Decisions made
 
-**Autoplay.** Choose one option:
-- **(a) Drop `noAutoplay` as a technique**, so both modes use no autoplay (the library default). This is the cleanest option.
-- **(b) Keep it, but justify it**: show in the survey (2.3) that learning apps commonly autoplay. Then say in the thesis that the saving only applies when the learner did not intend to watch.
+- **Autoplay:** option (a). Autoplay is off in both modes (the library default) and is no longer a technique. In the video scenario the script now always presses play.
+- **Tab animation:** option (a). Normal Mode tabs use Flutter's default route transition, the same as the rest of the app. `noAnimations` removes only the default animation.
 
-Note: in the video scenario the script presses play when autoplay is off. The technique therefore saves only the few seconds before the tap, so expect a near-zero effect.
-
-**Tab animation.** Choose one option:
-- **(a) Normal Mode tabs use Flutter's default route transition**, the same as the rest of the app (replace the custom 300 ms fade + slide in `tab_route.dart`). `noAnimations` then removes only the default animation.
-- **(b) Keep the custom animation, and justify it** from the survey.
+Both choices rest on the framework default, not on the survey. If the survey (2.3) later shows that comparable apps commonly autoplay or use custom transitions, record that, but the framework default remains the safer baseline.
 
 ### 2.3 Baseline survey (gives you a defensible "Normal")
 
@@ -109,7 +105,7 @@ Accepted values:
 | a list, e.g. `localData,darkTheme` (or the codes `LD,DT`) | only these techniques on |
 | `all-<t>`, e.g. `all-darkTheme` | everything except that technique (leave-one-out) |
 
-Every row of `performance_log_v3.csv` now has a `config` column. For example, `LD-..-OC-..-..-..-..-..` means `localData` and `offlineCache` were on.
+Every row of `performance_log_v3.csv` now has a `config` column. For example, `LD-..-OC-..-..-..-..` means `localData` and `offlineCache` were on. (Logs made before `noAutoplay` was removed have 8 parts; do not mix them with new data.)
 
 ### 3.2 Only test the techniques that act in a scenario
 
@@ -117,19 +113,19 @@ Testing a technique in a scenario where it does nothing only adds runs.
 
 | Scenario | Techniques to test |
 |---|---|
-| Video (`ecolearn_ablation.ps1`, default) | LD, OM, OC, NA, DT, AN |
+| Video (`ecolearn_ablation.ps1`, default) | LD, OM, OC, DT, AN |
 | Image (needs its own tap coordinates) | LD, OM, OC, ID, DT, AN |
 | Quiz on mobile data | LD, WS, DT, AN |
 
 ### 3.3 Design
 
-The video scenario with the `Full` design has 14 configurations:
+The video scenario with the `Full` design has 12 configurations:
 - 1 baseline
-- 6 one-on configurations
-- 6 leave-one-out configurations
+- 5 one-on configurations
+- 5 leave-one-out configurations
 - full Eco
 
-With 10 repeats of 60 s each, that is 140 runs, about 2.5 hours. If that is too long, `-Design OneOn` (8 configurations) also works.
+With 10 repeats of 60 s each, that is 120 runs, about 3 hours including app start-up and navigation (plus 12 warm-up runs). If that is too long, `-Design OneOn` (7 configurations) also works.
 
 What the two kinds of configuration tell you:
 - **One-on** (technique alone vs baseline): what the technique saves on its own.

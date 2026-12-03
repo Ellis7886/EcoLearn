@@ -64,9 +64,9 @@ class BottomNavBar extends StatelessWidget {
 
           onTap(index);
 
-          // Tab pages now open with tabRoute():
-          // Normal Mode = fade + slide in the direction of the tab,
-          // Eco Mode = no animation.
+          // Tab pages open with tabRoute():
+          // noAnimations off = Flutter's default page transition,
+          // noAnimations on  = no animation.
           const pages = <Widget>[
             HomePage(),
             LessonsPage(),

@@ -7,17 +7,16 @@ project on Green Software Engineering. It has two modes, so their resource use
 | | Normal Mode | Eco Mode |
 |---|---|---|
 | Lessons, chapters, quizzes | Live Firestore listeners | Stored in SQLite; synced once, then on pull-to-refresh |
-| Learning materials | Original file, streamed every time | Optimised file, downloaded once, then opened from the phone (offline) |
+| Learning materials | Original file, streamed every time | Optimised file (images and videos only, see MEDIA.md), downloaded once, then opened from the phone (offline) |
+| Taking a quiz | Loaded from Firestore | Loaded from SQLite (works offline) |
+| Quiz result upload | On any connection | Automatically on Wi-Fi only (pull-to-refresh uploads on any connection) |
+| Images | Full-resolution decode | Decoded at screen width |
+| Theme | Follows the phone setting | Always dark (less power on OLED screens) |
+| Page transitions | Flutter default transition | None |
 
 Each row is a separate technique that can be switched on or off on its own for the
 ablation experiment (`lib/config/eco_config.dart`). See **EXPERIMENT.md** for the
 baseline justification and the ablation protocol.
-| Taking a quiz | Loaded from Firestore | Loaded from SQLite (works offline) |
-| Quiz result upload | On any connection | Automatically on Wi-Fi only (pull-to-refresh uploads on any connection) |
-| Video | Autoplay | No autoplay |
-| Images | Full-resolution decode | Decoded at screen width |
-| Theme | Follows the phone setting | Always dark (less power on OLED screens) |
-| Page transitions | Animated | None |
 
 Tech stack: Flutter, Firebase (Auth, Firestore, Storage), SQLite (`sqflite`), Provider.
 
@@ -64,5 +63,10 @@ lib/
   provider/      App settings (Eco Mode, theme)
 ```
 
-The optimised files used by Eco Mode (`eco_file_path` in Firestore) are created by a
-Firebase Cloud Function that is not in this repository.
+Video autoplay is off in both modes (Chewie's default), so it is part of the baseline
+and not a green technique.
+
+The optimised files used by Eco Mode (`eco_file_path` in Firestore) are created by the
+Cloud Function `optimizeMaterial` in the admin repository
+([EcoLearn_Admin_CLI](https://github.com/Ellis7886/EcoLearn_Admin_CLI), `functions/index.js`).
+**MEDIA.md** lists its exact settings and how to produce the size table of every test file.
