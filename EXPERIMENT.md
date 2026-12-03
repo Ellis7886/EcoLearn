@@ -14,7 +14,7 @@ Eco Mode is no longer one switch in the code. It is 7 techniques, and each one c
 | Code | Technique | Normal (off) | Eco (on) | Where in the code | Acts in scenario |
 |---|---|---|---|---|---|
 | LD | `localData` | Live Firestore listeners and reads (Firestore offline cache on, the Android default) | SQLite, synced once, then on pull-to-refresh | lessons, chapters, quiz, take-quiz and profile pages | all |
-| OM | `optimisedMedia` | Original upload (`file_url`) | Optimised file (`eco_file_path`, from the Cloud Function; see MEDIA.md). PDFs and audio have no optimised file, so they always use the original | `helpers/material_opener.dart` | video, image |
+| OM | `optimisedMedia` | Original upload (`file_url`) | Optimised file (`eco_file_path`, from the Cloud Function; see MEDIA.md). PDFs get an unchanged copy and audio has no optimised file, so for both the size is the same as the original | `helpers/material_opener.dart` | video, image |
 | OC | `offlineCache` | Streamed on every open | Downloaded once, opened from the phone | `helpers/material_opener.dart`, `services/material_cache_service.dart` | video, image, PDF |
 | WS | `wifiOnlySync` | Quiz results uploaded on any connection | Automatic upload on Wi-Fi only | `services/sync_service.dart` | quiz on mobile data |
 | ID | `imageDownscale` | Image decoded at full resolution | Image decoded at screen width | `screens/image_viewer_page.dart` | image |

@@ -7,7 +7,7 @@ project on Green Software Engineering. It has two modes, so their resource use
 | | Normal Mode | Eco Mode |
 |---|---|---|
 | Lessons, chapters, quizzes | Live Firestore listeners | Stored in SQLite; synced once, then on pull-to-refresh |
-| Learning materials | Original file, streamed every time | Optimised file (images and videos only, see MEDIA.md), downloaded once, then opened from the phone (offline) |
+| Learning materials | Original file, streamed every time | Optimised file (images and videos are compressed; see MEDIA.md), downloaded once, then opened from the phone (offline) |
 | Taking a quiz | Loaded from Firestore | Loaded from SQLite (works offline) |
 | Quiz result upload | On any connection | Automatically on Wi-Fi only (pull-to-refresh uploads on any connection) |
 | Images | Full-resolution decode | Decoded at screen width |
