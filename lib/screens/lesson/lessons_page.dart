@@ -27,7 +27,7 @@ class _LessonsPageState extends State<LessonsPage> {
   final LessonController _lessonController = LessonController();
 
   List<Map<String, dynamic>> sqliteLessons = [];
-  bool? _lastEcoMode;
+  bool? _lastLocalData;
 
   // The Firestore stream is created ONCE and reused.
   // Creating it inside build() opened a new listener on every
@@ -48,13 +48,13 @@ class _LessonsPageState extends State<LessonsPage> {
       listen: false,
     );
 
-    if (_lastEcoMode == settings.ecoMode) {
+    if (_lastLocalData == settings.useLocalData) {
       return;
     }
 
-    _lastEcoMode = settings.ecoMode;
+    _lastLocalData = settings.useLocalData;
 
-    if (settings.ecoMode) {
+    if (settings.useLocalData) {
       // Eco Mode: no Firestore listener at all
       _lessonsStream = null;
 
@@ -88,7 +88,6 @@ class _LessonsPageState extends State<LessonsPage> {
 
     PerformanceLogger.finish(
       session,
-      mode: 'Normal',
       operation: 'Load Lessons',
       dataSource: snapshot.metadata.isFromCache
           ? 'Firestore (cache)'
@@ -122,7 +121,6 @@ class _LessonsPageState extends State<LessonsPage> {
 
     await PerformanceLogger.finish(
       session,
-      mode: 'Eco',
       operation: 'Load Lessons',
       dataSource: source,
       recordCount: lessons.length,
@@ -147,7 +145,6 @@ class _LessonsPageState extends State<LessonsPage> {
 
       await PerformanceLogger.finish(
         session,
-        mode: 'Eco',
         operation: 'Refresh Lessons',
         dataSource: 'Firestore->SQLite',
         recordCount: lessons.length,
@@ -360,9 +357,7 @@ class _LessonsPageState extends State<LessonsPage> {
             ),
 
             Text(
-              settings.ecoMode
-                  ? 'ECO MODE'
-                  : 'NORMAL MODE',
+              '${settings.modeLabel.toUpperCase()} MODE',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
@@ -375,7 +370,7 @@ class _LessonsPageState extends State<LessonsPage> {
         ),
       ),
 
-      body: settings.ecoMode
+      body: settings.useLocalData
           ? buildSQLiteLessons(settings)
           : buildFirebaseLessons(settings),
     );

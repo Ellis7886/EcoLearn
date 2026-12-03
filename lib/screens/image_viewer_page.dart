@@ -4,13 +4,14 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import '../config/eco_config.dart';
 import '../services/performance_logger.dart';
 
 /// Shows a learning image.
 ///
-/// Normal Mode: original image downloaded from the network.
-/// Eco Mode: optimised image opened from the phone and decoded
-/// at screen width (less memory and CPU).
+/// Where the file comes from is decided by MaterialOpener.
+/// imageDownscale technique: the image is decoded at screen width
+/// instead of full resolution (less memory and CPU).
 class ImageViewerPage extends StatefulWidget {
   final String imageUrl;
   final String title;
@@ -74,7 +75,6 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
 
       await PerformanceLogger.finish(
         session,
-        mode: widget.mode,
         operation: 'Open Image',
         dataSource: _isNetwork ? 'Network' : 'Local file',
         recordCount: bytes.length,
@@ -119,9 +119,10 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
                       child: Image.memory(
                         _imageBytes!,
                         fit: BoxFit.contain,
-                        // Eco Mode decodes the image at screen width
-                        // instead of full resolution.
-                        cacheWidth: widget.mode == 'Eco'
+                        // imageDownscale technique: decode at screen
+                        // width instead of full resolution.
+                        cacheWidth: EcoConfig.current
+                                .has(EcoTechnique.imageDownscale)
                             ? (MediaQuery.sizeOf(context).width *
                                     MediaQuery.devicePixelRatioOf(context))
                                 .round()

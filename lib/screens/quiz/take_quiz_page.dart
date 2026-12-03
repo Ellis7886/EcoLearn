@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import 'package:provider/provider.dart';
 
+import '../../config/eco_config.dart';
 import '../../provider/app_settings.dart';
 import '../../services/performance_logger.dart';
 import '../../services/quiz_service.dart';
@@ -32,7 +33,7 @@ class _TakeQuizPageState extends State<TakeQuizPage> {
   // The quiz is loaded once (not inside build()), so answer
   // taps do not query Firestore again.
   Future<Map<String, dynamic>?>? _quizFuture;
-  bool? _ecoMode;
+  bool? _useLocalData;
 
   @override
   void didChangeDependencies() {
@@ -40,23 +41,23 @@ class _TakeQuizPageState extends State<TakeQuizPage> {
 
     if (_quizFuture != null) return;
 
-    _ecoMode = Provider.of<AppSettings>(
+    _useLocalData = Provider.of<AppSettings>(
       context,
       listen: false,
-    ).ecoMode;
+    ).useLocalData;
 
-    _quizFuture = _loadQuiz(_ecoMode!);
+    _quizFuture = _loadQuiz(_useLocalData!);
   }
 
   /// Returns {title, description, questions} or null.
-  Future<Map<String, dynamic>?> _loadQuiz(bool ecoMode) async {
+  Future<Map<String, dynamic>?> _loadQuiz(bool useLocalData) async {
     final session = await PerformanceLogger.start();
 
     Map<String, dynamic>? quiz;
     String source;
 
-    if (ecoMode) {
-      // Eco Mode reads the quiz from SQLite (works offline)
+    if (useLocalData) {
+      // localData technique reads the quiz from SQLite (works offline)
       source = 'SQLite';
 
       final row = await _quizService.getQuizById(widget.quizId);
@@ -96,7 +97,6 @@ class _TakeQuizPageState extends State<TakeQuizPage> {
 
     await PerformanceLogger.finish(
       session,
-      mode: ecoMode ? 'Eco' : 'Normal',
       operation: 'Open Quiz',
       dataSource: source,
       recordCount: (quiz?['questions'] as List?)?.length ?? 0,
@@ -127,12 +127,12 @@ class _TakeQuizPageState extends State<TakeQuizPage> {
           : (score / questions.length) * 100,
       'completed_at': DateTime.now().toIso8601String(),
       // The mode is saved so results can be compared per mode.
-      'mode': (_ecoMode ?? false) ? 'Eco' : 'Normal',
+      'mode': EcoConfig.current.label,
       'synced': 0,
     });
 
     // Try to upload straight away (SyncService applies
-    // the Eco Mode Wi-Fi rule and skips when offline).
+    // the Wi-Fi-only rule and skips when offline).
     SyncService.instance.syncData();
 
     if (!mounted) return;

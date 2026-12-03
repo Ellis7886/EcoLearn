@@ -26,6 +26,12 @@ class MainActivity : FlutterActivity() {
                         TrafficStats.getUidTxBytes(uid)
                     )
                 )
+            } else if (call.method == "getExperimentConfig") {
+                // Experiment configuration passed by the ablation
+                // script, e.g.
+                //   adb shell am start -S -n com.ecolearn.ecolearn_app/.MainActivity --es eco_config "all-darkTheme"
+                // null = normal run (the in-app Eco Mode switch decides).
+                result.success(intent?.getStringExtra("eco_config"))
             } else {
                 result.notImplemented()
             }

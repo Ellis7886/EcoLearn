@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
+import '../config/eco_config.dart';
 import '../services/performance_logger.dart';
 
 class VideoPlayerPage extends StatefulWidget {
@@ -91,7 +92,6 @@ class _VideoPlayerPageState
     if (openSession != null) {
       PerformanceLogger.finish(
         openSession,
-        mode: widget.mode,
         operation: 'Open Video',
         dataSource: widget.videoUrl.startsWith('http')
             ? 'Network stream'
@@ -110,17 +110,16 @@ class _VideoPlayerPageState
     // Normal / Eco Mode
     // ========================================
 
-    final bool isNormalMode =
-        widget.mode.toLowerCase() == 'normal';
+    // noAutoplay technique
+    final bool autoPlay =
+        !EcoConfig.current.has(EcoTechnique.noAutoplay);
 
     _chewieController = ChewieController(
 
       videoPlayerController:
       _videoController,
 
-      // Normal = autoplay
-      // Eco = no autoplay
-      autoPlay: isNormalMode,
+      autoPlay: autoPlay,
 
       looping: false,
 
@@ -218,7 +217,6 @@ class _VideoPlayerPageState
 
       PerformanceLogger.finish(
         watch,
-        mode: widget.mode,
         operation: 'Video Session',
         dataSource: widget.videoUrl.startsWith('http')
             ? 'Network stream'

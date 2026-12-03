@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../config/eco_config.dart';
 
 import '../controllers/quiz_controller.dart';
 
@@ -46,7 +46,7 @@ class SyncService {
     syncData();
   }
 
-  /// [force] = true skips the Eco Mode Wi-Fi rule.
+  /// [force] = true skips the Wi-Fi-only rule.
   /// Use it for user actions such as pull-to-refresh.
   Future<void> syncData({bool force = false}) async {
     if (_isSyncing) {
@@ -64,14 +64,14 @@ class SyncService {
         return;
       }
 
-      // Eco Mode = sync only on Wi-Fi (demand shaping)
-      final prefs = await SharedPreferences.getInstance();
-      final ecoMode = prefs.getBool('ecoMode') ?? false;
+      // wifiOnlySync technique = sync only on Wi-Fi (demand shaping)
+      final wifiOnly =
+          EcoConfig.current.has(EcoTechnique.wifiOnlySync);
 
-      if (ecoMode &&
+      if (wifiOnly &&
           !force &&
           !results.contains(ConnectivityResult.wifi)) {
-        debugPrint('Eco Mode: sync deferred until Wi-Fi.');
+        debugPrint('Wi-Fi-only sync: deferred until Wi-Fi.');
         return;
       }
 

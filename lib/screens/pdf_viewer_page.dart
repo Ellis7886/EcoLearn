@@ -40,7 +40,6 @@ class _PdfViewerPageState extends State<PdfViewerPage> {
 
     PerformanceLogger.finish(
       session,
-      mode: widget.mode,
       operation: 'Open PDF',
       dataSource: _isNetwork ? 'Network' : 'Local file',
       recordCount: pages,

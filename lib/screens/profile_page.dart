@@ -29,10 +29,10 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<Map<String, dynamic>?>? userFuture;
 
-  bool? _lastEcoMode;
+  bool? _lastLocalData;
 
   Future<Map<String, dynamic>?> loadUser(
-      bool ecoMode) async {
+      bool useLocalData) async {
 
     final currentUser = FirebaseAuth.instance.currentUser;
 
@@ -44,7 +44,7 @@ class _ProfilePageState extends State<ProfilePage> {
     // ECO MODE
     // ==========================
 
-    if (ecoMode) {
+    if (useLocalData) {
 
       final local =
       await LocalUserService().getUser();
@@ -90,13 +90,13 @@ class _ProfilePageState extends State<ProfilePage> {
       listen: false,
     );
 
-    if (_lastEcoMode == settings.ecoMode) {
+    if (_lastLocalData == settings.useLocalData) {
       return;
     }
 
-    _lastEcoMode = settings.ecoMode;
+    _lastLocalData = settings.useLocalData;
 
-    userFuture = loadUser(settings.ecoMode);
+    userFuture = loadUser(settings.useLocalData);
   }
 
   @override
@@ -134,7 +134,7 @@ class _ProfilePageState extends State<ProfilePage> {
               children: [
                 const Text('Profile'),
                 Text(
-                  settings.ecoMode ? 'ECO MODE' : 'NORMAL MODE',
+                  '${settings.modeLabel.toUpperCase()} MODE',
                   style: TextStyle(
                     color: settings.ecoMode
                         ? Colors.green

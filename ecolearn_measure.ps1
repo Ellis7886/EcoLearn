@@ -5,7 +5,7 @@
 #   - CPU %            (adb shell top, every second)
 #   - Memory PSS (KB)  (adb shell dumpsys meminfo, every 5 seconds)
 #   - Network bytes and execution times come from the app itself
-#     (performance_log_v2.csv, copied to the PC at the end)
+#     (performance_log_v3.csv, copied to the PC at the end)
 #
 # Example (10 runs of 60 seconds on the real phone):
 #   .\ecolearn_measure.ps1 -Mode Eco -Runs 10 -Duration 60 -Device Phone
@@ -179,7 +179,7 @@ $oldBrightness     = (& $adb shell settings get system screen_brightness).Trim()
 & $adb shell settings put system screen_brightness $Brightness
 
 # Start each test with an empty app log on the phone
-$phoneLog = "/sdcard/Android/data/$package/files/performance_log_v2.csv"
+$phoneLog = "/sdcard/Android/data/$package/files/performance_log_v3.csv"
 try { & $adb shell rm -f $phoneLog 2>$null | Out-Null } catch { }
 
 $samples = New-Object System.Collections.Generic.List[object]

@@ -31,7 +31,7 @@ class _QuizPageState extends State<QuizPage> {
 
   List<Map<String, dynamic>> sqliteQuizzes = [];
 
-  bool? _lastEcoMode;
+  bool? _lastLocalData;
 
   // Created once, not inside build()
   Stream<QuerySnapshot>? _quizzesStream;
@@ -47,13 +47,13 @@ class _QuizPageState extends State<QuizPage> {
     );
 
     // Only run when the mode changes
-    if (_lastEcoMode == settings.ecoMode) {
+    if (_lastLocalData == settings.useLocalData) {
       return;
     }
 
-    _lastEcoMode = settings.ecoMode;
+    _lastLocalData = settings.useLocalData;
 
-    if (settings.ecoMode) {
+    if (settings.useLocalData) {
       _quizzesStream = null;
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -101,7 +101,6 @@ class _QuizPageState extends State<QuizPage> {
 
       await PerformanceLogger.finish(
         session,
-        mode: 'Eco',
         operation: 'Load Quizzes',
         dataSource: source,
         recordCount: quizzes.length,
@@ -572,9 +571,7 @@ class _QuizPageState extends State<QuizPage> {
             ),
 
             Text(
-              settings.ecoMode
-                  ? 'ECO MODE'
-                  : 'NORMAL MODE',
+              '${settings.modeLabel.toUpperCase()} MODE',
 
               style:
               TextStyle(
@@ -609,7 +606,7 @@ class _QuizPageState extends State<QuizPage> {
       ),
 
       body:
-      settings.ecoMode
+      settings.useLocalData
 
           ? buildSQLiteQuizzes(
         settings,

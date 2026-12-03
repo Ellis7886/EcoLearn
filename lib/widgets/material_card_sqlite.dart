@@ -1,18 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
-import '../provider/app_settings.dart';
 import '../themes/app_colors.dart';
-import '../helpers/material_handler.dart';
-import '../services/material_cache_service.dart';
-import '../services/performance_logger.dart';
+import '../helpers/material_opener.dart';
 
-/// Eco Mode material card (data from SQLite).
+/// Material card for data stored in SQLite (localData technique).
 ///
-/// The optimised file is downloaded ONCE and then
-/// opened from the phone, also without internet (learning
-/// continuity). A small icon shows whether the material is
-/// already available offline.
+/// How the file is opened (original/optimised, streamed/cached)
+/// is decided by MaterialOpener from the optimisedMedia and
+/// offlineCache techniques. With offlineCache on, a small icon
+/// shows whether the material is already available offline.
 class MaterialCardSqlite extends StatefulWidget {
 
   final Map<String, dynamic> material;
@@ -29,8 +25,6 @@ class MaterialCardSqlite extends StatefulWidget {
 }
 
 class _MaterialCardSqliteState extends State<MaterialCardSqlite> {
-
-  final MaterialCacheService _cacheService = MaterialCacheService();
 
   String? _localPath;
   bool _downloading = false;
@@ -50,93 +44,29 @@ class _MaterialCardSqliteState extends State<MaterialCardSqlite> {
   }
 
   Future<void> _checkCache() async {
-    final path = await _cacheService.getCachedPath(widget.material);
+    final path = await MaterialOpener.cachedPath(widget.material);
     if (!mounted) return;
     setState(() {
       _localPath = path;
     });
   }
 
-  Future<void> _open(String fileType) async {
-    final settings = Provider.of<AppSettings>(
-      context,
-      listen: false,
-    );
-
-    // Safety net: this card is only used in Eco Mode
-    if (!settings.ecoMode) {
-      MaterialHandler.openMaterial(
-        context,
-        fileType,
-        widget.material['file_url'],
-        widget.material['title'],
-        'Normal',
-      );
-      return;
-    }
-
+  Future<void> _open() async {
     if (_downloading) return;
 
-    try {
-      String path;
-
-      if (_localPath != null) {
-        path = _localPath!;
-      } else {
-        setState(() {
-          _downloading = true;
-        });
-
-        final session = await PerformanceLogger.start();
-
-        final result = await _cacheService.getOrDownload(widget.material);
-        path = result.path;
-
-        if (result.downloaded) {
-          await PerformanceLogger.finish(
-            session,
-            mode: 'Eco',
-            operation: 'Download Material ($fileType)',
-            dataSource: 'Firebase Storage (optimised)',
-            recordCount: 1,
-          );
-        }
-
+    await MaterialOpener.open(
+      context,
+      widget.material,
+      onBusy: (busy) {
         if (!mounted) return;
-
         setState(() {
-          _localPath = path;
-          _downloading = false;
+          _downloading = busy;
         });
-      }
+      },
+    );
 
-      if (!mounted) return;
-
-      MaterialHandler.openMaterial(
-        context,
-        fileType,
-        path,
-        widget.material['title'],
-        'Eco',
-      );
-    } catch (e) {
-      debugPrint('Material error: $e');
-
-      if (!mounted) return;
-
-      setState(() {
-        _downloading = false;
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'This material is not downloaded yet. '
-                'Connect to the internet once to save it for offline use.',
-          ),
-        ),
-      );
-    }
+    // The file may have been downloaded just now
+    await _checkCache();
   }
 
   @override
@@ -218,7 +148,7 @@ class _MaterialCardSqliteState extends State<MaterialCardSqlite> {
           size: 20,
         ),
 
-        onTap: () => _open(fileType),
+        onTap: _open,
       ),
     );
   }

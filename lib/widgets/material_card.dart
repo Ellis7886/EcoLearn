@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../themes/app_colors.dart';
-import '../helpers/material_handler.dart';
+import '../helpers/material_opener.dart';
 
 class MaterialCard extends StatelessWidget {
   final QueryDocumentSnapshot material;
@@ -69,18 +69,15 @@ class MaterialCard extends StatelessWidget {
             color: AppColors.text(darkTheme),
           ),
         ),
-        // Normal Mode only (Eco Mode uses MaterialCardSqlite).
+        // Card for live Firestore data (localData technique off).
+        // How the file is opened is decided by MaterialOpener.
         onTap: () {
-          final fileType = (material['type'] ?? '')
-              .toString()
-              .toLowerCase();
-
-          MaterialHandler.openMaterial(
+          MaterialOpener.open(
             context,
-            fileType,
-            material['file_url'],
-            material['title'],
-            'Normal',
+            {
+              ...(material.data() as Map<String, dynamic>),
+              'id': material.id,
+            },
           );
         },
       ),
