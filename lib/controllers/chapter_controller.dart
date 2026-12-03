@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../helpers/title_order.dart';
 import '../services/database_service.dart';
 
 class ChapterController {
@@ -55,10 +56,13 @@ class ChapterController {
 
     final db = await DatabaseService.instance.database;
 
-    return await db.query(
+    final rows = await db.query(
       'chapters',
       where: 'lesson_id = ?',
       whereArgs: [lessonId],
     );
+
+    // Same order as the Firestore list (see title_order.dart)
+    return sortedByTitle(rows, (r) => r['title']);
   }
 }

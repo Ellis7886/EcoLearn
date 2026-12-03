@@ -174,21 +174,36 @@ function Tap-Screen {
     Start-Sleep -Seconds $Wait
 }
 
+# Returns @{ App = app CPU %; Device = whole-phone CPU % (0-100) }
+#
+# App CPU is only the EcoLearn process. Video decoding runs in
+# Android's media/codec processes, NOT in the app, so for video the
+# app CPU misses most of the cost. Device CPU (from the header of
+# the same "top" output) includes it. Report both.
 function Get-CpuPercent {
     param([string]$AppPid)
     # Two frames 1 s apart; the second frame is a proper
     # 1-second measurement.
     $lines = (& $adb shell top -b -n 2 -d 1 -p $AppPid 2>$null) -split "`r?`n"
-    $value = $null
+    $app = $null
+    $device = $null
     foreach ($line in $lines) {
+        # Header, e.g. "800%cpu  35%user  0%nice  20%sys 740%idle ..."
+        if ($line -match "(\d+)%cpu\s.*?(\d+)%idle") {
+            $total = [double]$Matches[1]
+            $idle  = [double]$Matches[2]
+            if ($total -gt 0) {
+                $device = [math]::Round(($total - $idle) / $total * 100, 2)
+            }
+        }
         if ($line -match "^\s*$AppPid\s+") {
             $parts = ($line.Trim()) -split "\s+"
             if ($parts.Count -gt 8 -and $parts[8] -match '^\d+(\.\d+)?$') {
-                $value = [double]$parts[8]
+                $app = [double]$parts[8]   # keep the LAST match (frame 2)
             }
         }
     }
-    return $value
+    return @{ App = $app; Device = $device }
 }
 
 function Get-MemoryPssKb {
@@ -200,25 +215,58 @@ function Get-MemoryPssKb {
 
 # App UID in batterystats form, e.g. 10234 -> u0a234
 function Get-BatteryStatsUid {
+    # Most reliable: "package:com.ecolearn.ecolearn_app uid:10234"
+    $line = (& $adb shell pm list packages -U $package 2>$null) -join "`n"
+    if ($line -match "uid:(\d+)") {
+        return "u0a{0}" -f ([int]$Matches[1] - 10000)
+    }
+    # Other Android versions: userId=10234 or appId=10234
     $text = (& $adb shell dumpsys package $package 2>$null) -join "`n"
-    if ($text -match "userId=(\d+)") {
-        $uid = [int]$Matches[1]
-        return "u0a{0}" -f ($uid - 10000)
+    if ($text -match "(?:userId|appId)=(\d+)") {
+        return "u0a{0}" -f ([int]$Matches[1] - 10000)
     }
     return $null
 }
 
 # Estimated energy of this app since the last reset (mAh).
 # This is Android's power-model ESTIMATE, not a hardware
-# measurement. The line format differs between Android versions,
-# so check one dump by hand first (see EXPERIMENT.md).
+# measurement.
+#
+# Android updates the per-app estimate in batches, so right after
+# a run the app's line is sometimes missing. Therefore:
+#   - up to 4 attempts, 3 s apart
+#   - reads the normal text report, and as a backup the
+#     machine-readable "--checkin" report (line "...,pwi,uid,<mAh>")
+#   - if all attempts fail, the raw report is saved in
+#     automated_results\debug_batterystats_run<N>.txt for checking
 function Get-EstimatedMah {
-    param([string]$BsUid)
+    param([string]$BsUid, [int]$RunNo = 0)
     if (-not $BsUid) { return $null }
-    $text = (& $adb shell dumpsys batterystats 2>$null) -join "`n"
-    if ($text -match "(?im)^\s*uid\s+${BsUid}:\s+([\d.]+)") {
-        return [double]$Matches[1]
+
+    # u0a234 -> 10234 (numeric UID used by --checkin)
+    $numericUid = 10000 + [int]($BsUid.Substring(3))
+
+    $text = ""
+    for ($attempt = 1; $attempt -le 4; $attempt++) {
+        $text = (& $adb shell dumpsys batterystats 2>$null) -join "`n"
+        if ($text -match "(?im)^\s*uid\s+${BsUid}:\s+([\d.]+)") {
+            return [double]$Matches[1]
+        }
+
+        $check = (& $adb shell dumpsys batterystats --checkin 2>$null) -join "`n"
+        if ($check -match "(?m)^9,${numericUid},l,pwi,uid,([\d.]+)") {
+            return [double]$Matches[1]
+        }
+
+        Start-Sleep -Seconds 3
     }
+
+    # Still nothing: keep the raw report so the cause can be checked
+    try {
+        $debugFile = Join-Path $outputDir "debug_batterystats_run$RunNo.txt"
+        $text | Out-File -FilePath $debugFile -Encoding utf8
+        Write-Host "  (no energy value - raw report saved to $debugFile)"
+    } catch { }
     return $null
 }
 
@@ -268,6 +316,9 @@ if ($LASTEXITCODE -ne 0) {
 $bsUid = Get-BatteryStatsUid
 if (-not $bsUid) {
     Write-Host "WARNING: app UID not found - energy estimate will be empty."
+    Write-Host "Check with: adb shell pm list packages -U $package"
+} else {
+    Write-Host "App UID for batterystats: $bsUid"
 }
 
 $totalRuns = $configs.Count * $Repeats
@@ -353,16 +404,20 @@ try {
             Start-Sleep -Seconds 3
 
             $cpuValues = @()
+            $devValues = @()
             $memValues = @()
             $sw = [System.Diagnostics.Stopwatch]::StartNew()
             $i = 0
             while ($sw.Elapsed.TotalSeconds -lt $Duration) {
                 $i++
-                $cpu = Get-CpuPercent -AppPid $appPid
+                $cpuResult = Get-CpuPercent -AppPid $appPid
+                $cpu = $cpuResult.App
+                $dev = $cpuResult.Device
                 $mem = $null
                 if (($i % $memoryEverySeconds) -eq 1) { $mem = Get-MemoryPssKb }
 
                 if ($null -ne $cpu) { $cpuValues += $cpu }
+                if ($null -ne $dev) { $devValues += $dev }
                 if ($null -ne $mem) { $memValues += $mem }
 
                 $samples.Add([PSCustomObject]@{
@@ -371,8 +426,9 @@ try {
                     Config      = $config
                     Code        = $code
                     Second      = [math]::Round($sw.Elapsed.TotalSeconds, 1)
-                    CPU_Percent = $cpu
-                    PSS_KB      = $mem
+                    CPU_Percent        = $cpu
+                    Device_CPU_Percent = $dev
+                    PSS_KB             = $mem
                 })
             }
             $actualSeconds = [math]::Round($sw.Elapsed.TotalSeconds, 1)
@@ -380,11 +436,12 @@ try {
             # Leaving the video page writes the "Video Session" row
             Tap-Screen -X $backX -Y $backY -Wait 2
 
-            $mah = Get-EstimatedMah -BsUid $bsUid
+            $mah = Get-EstimatedMah -BsUid $bsUid -RunNo $runNo
             $batteryEnd = Get-BatteryLevel
 
             $avgCpu = if ($cpuValues.Count) { ($cpuValues | Measure-Object -Average).Average } else { $null }
             $maxCpu = if ($cpuValues.Count) { ($cpuValues | Measure-Object -Maximum).Maximum } else { $null }
+            $avgDev = if ($devValues.Count) { ($devValues | Measure-Object -Average).Average } else { $null }
             $avgMem = if ($memValues.Count) { ($memValues | Measure-Object -Average).Average } else { $null }
             $maxMem = if ($memValues.Count) { ($memValues | Measure-Object -Maximum).Maximum } else { $null }
 
@@ -396,6 +453,7 @@ try {
                 Code             = $code
                 CPU_Avg_Percent  = $avgCpu
                 CPU_Max_Percent  = $maxCpu
+                Device_CPU_Avg_Percent = $avgDev
                 PSS_Avg_KB       = $avgMem
                 PSS_Max_KB       = $maxMem
                 Est_Energy_mAh   = $mah
@@ -406,7 +464,7 @@ try {
                 Time             = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
             })
 
-            Write-Host ("CPU avg {0:N2} % | PSS avg {1:N0} KB | est. {2} mAh" -f $avgCpu, $avgMem, $mah)
+            Write-Host ("App CPU {0:N2} % | Device CPU {1:N2} % | PSS {2:N0} KB | est. {3} mAh" -f $avgCpu, $avgDev, $avgMem, $mah)
 
             # Save after every run, so a crash loses nothing
             $summary | Export-Csv -Path $summaryCsv -NoTypeInformation

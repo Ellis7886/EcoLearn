@@ -34,7 +34,8 @@ import pandas as pd
 from scipy import stats
 
 METRICS = {
-    "CPU_Avg_Percent": "CPU (%)",
+    "CPU_Avg_Percent": "App CPU (%)",
+    "Device_CPU_Avg_Percent": "Device CPU (%, includes video decoding)",
     "PSS_Avg_KB": "Memory PSS (KB)",
     "Est_Energy_mAh": "Estimated energy (mAh)",
 }
