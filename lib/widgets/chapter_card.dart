@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../helpers/title_order.dart';
 import '../themes/app_colors.dart';
 
 import 'material_card.dart';
@@ -133,7 +134,11 @@ class _ChapterCardState extends State<ChapterCard> {
                   );
                 }
 
-                final materials = materialSnapshot.data!.docs;
+                // Same order as the SQLite list (see title_order.dart)
+                final materials = sortedByTitle(
+                  materialSnapshot.data!.docs,
+                  (d) => (d.data() as Map?)?['title'],
+                );
 
                 return Column(
                   children: materials.map((material) {

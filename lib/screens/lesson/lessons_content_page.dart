@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../services/performance_logger.dart';
 
 import '../../provider/app_settings.dart';
+import '../../helpers/title_order.dart';
 import '../../themes/app_colors.dart';
 import '../../widgets/bottom_nav_bar.dart';
 import '../../widgets/chapter_card.dart';
@@ -210,7 +211,9 @@ class _LessonsContentPageState extends State<LessonsContentPage>{
           );
         }
 
-        final chapters = snapshot.data!.docs;
+        // Same order as the SQLite list (see title_order.dart)
+        final chapters =
+            sortedByTitle(snapshot.data!.docs, (d) => (d.data() as Map?)?['title']);
 
         if (_loadSession != null) {
           final data = snapshot.data!;

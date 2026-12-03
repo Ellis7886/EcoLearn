@@ -1,4 +1,5 @@
 
+import '../helpers/title_order.dart';
 import 'database_service.dart';
 
 class MaterialService {
@@ -43,10 +44,13 @@ class MaterialService {
     final db =
     await DatabaseService.instance.database;
 
-    return await db.query(
+    final rows = await db.query(
       'materials',
       where: 'chapter_id = ?',
       whereArgs: [chapterId],
     );
+
+    // Same order as the Firestore list (see title_order.dart)
+    return sortedByTitle(rows, (r) => r['title']);
   }
 }
