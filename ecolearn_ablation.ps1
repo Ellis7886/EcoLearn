@@ -1,5 +1,5 @@
 # ============================================================
-# EcoLearn - ablation experiment (video scenario)
+# EcoLearn - ablation experiment (navigation + video scenario)
 #
 # Measures which green technique causes which saving.
 # Each run starts the app with a FORCED configuration
@@ -15,7 +15,13 @@
 # random order (blocked randomisation), so battery level and
 # phone temperature drift do not bias one configuration.
 #
-# Per run it records:
+# Each run has two separately measured phases:
+#   1. Navigation: open a lesson, expand a chapter, go back,
+#      repeated -NavCycles times (same work in every run).
+#   2. Video: app restarted, video opened, played -Duration s.
+# Columns starting "Nav_" are navigation; the others are video.
+#
+# Per phase it records:
 #   - CPU %            (top, every second)
 #   - Memory PSS (KB)  (dumpsys meminfo, every 5 s)
 #   - Estimated energy (dumpsys batterystats, mAh for this app)
@@ -50,8 +56,11 @@ param(
     # Repetitions of the whole set of configurations
     [int]$Repeats = 10,
 
-    # Seconds of measurement per run
+    # Seconds of video measurement per run
     [int]$Duration = 60,
+
+    # Navigation loops per run (about 4 s each; 8 = about 30 s)
+    [int]$NavCycles = 8,
 
     [ValidateSet("Phone", "Emulator")]
     [string]$Device = "Phone",
@@ -239,7 +248,7 @@ function Get-BatteryStatsUid {
 #   - if all attempts fail, the raw report is saved in
 #     automated_results\debug_batterystats_run<N>.txt for checking
 function Get-EstimatedMah {
-    param([string]$BsUid, [int]$RunNo = 0)
+    param([string]$BsUid, [string]$RunNo = "0")
     if (-not $BsUid) { return $null }
 
     # u0a234 -> 10234 (numeric UID used by --checkin)
@@ -299,6 +308,72 @@ function Open-VideoScenario {
     Tap-Screen -X $playX -Y $playY -Wait 2
 }
 
+# Runs the navigation loop ON THE PHONE in the background, so
+# the screens keep changing while CPU and memory are sampled.
+# Start on the Lessons page. A chapter expands in place (it is
+# not a new page), so one "back" returns to the lesson list.
+function Start-NavigationLoop {
+    $steps = "input tap $lessonX $lessonY; sleep 1; " +
+             "input tap $chapterX $chapterY; sleep 1; " +
+             "input keyevent 4; sleep 1"
+    $count = (1..$NavCycles) -join " "
+    $cmd = "for i in $count; do $steps; done"
+    return Start-Process -FilePath $adb -ArgumentList "shell `"$cmd`"" -NoNewWindow -PassThru
+}
+
+# Samples CPU and memory for one phase. The phase ends after
+# -Seconds, or, if -Loop is given, when that process has finished.
+function Measure-Phase {
+    param(
+        [string]$Phase, [string]$AppPid, [hashtable]$RunInfo,
+        [int]$Seconds = 0, $Loop = $null
+    )
+    $cpuValues = @()
+    $devValues = @()
+    $memValues = @()
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $i = 0
+    while ($(if ($Loop) { -not $Loop.HasExited } else { $sw.Elapsed.TotalSeconds -lt $Seconds })) {
+        $i++
+        $cpuResult = Get-CpuPercent -AppPid $AppPid
+        $cpu = $cpuResult.App
+        $dev = $cpuResult.Device
+        $mem = $null
+        if (($i % $memoryEverySeconds) -eq 1) { $mem = Get-MemoryPssKb }
+
+        if ($null -ne $cpu) { $cpuValues += $cpu }
+        if ($null -ne $dev) { $devValues += $dev }
+        if ($null -ne $mem) { $memValues += $mem }
+
+        $samples.Add([PSCustomObject]@{
+            Run                = $RunInfo.Run
+            Repeat             = $RunInfo.Repeat
+            Config             = $RunInfo.Config
+            Code               = $RunInfo.Code
+            Phase              = $Phase
+            Second             = [math]::Round($sw.Elapsed.TotalSeconds, 1)
+            CPU_Percent        = $cpu
+            Device_CPU_Percent = $dev
+            PSS_KB             = $mem
+        })
+    }
+    return @{
+        CpuAvg  = if ($cpuValues.Count) { ($cpuValues | Measure-Object -Average).Average } else { $null }
+        CpuMax  = if ($cpuValues.Count) { ($cpuValues | Measure-Object -Maximum).Maximum } else { $null }
+        DevAvg  = if ($devValues.Count) { ($devValues | Measure-Object -Average).Average } else { $null }
+        MemAvg  = if ($memValues.Count) { ($memValues | Measure-Object -Average).Average } else { $null }
+        MemMax  = if ($memValues.Count) { ($memValues | Measure-Object -Maximum).Maximum } else { $null }
+        Count   = $cpuValues.Count
+        Seconds = [math]::Round($sw.Elapsed.TotalSeconds, 1)
+    }
+}
+
+function Get-AppPid {
+    $id = ((& $adb shell pidof $package 2>$null) -join " ").Trim()
+    if ([string]::IsNullOrWhiteSpace($id)) { return $null }
+    return ($id -split "\s+")[0]
+}
+
 # ============================================================
 # CHECK DEVICE
 # ============================================================
@@ -318,11 +393,11 @@ if (-not $bsUid) {
 }
 
 $totalRuns = $configs.Count * $Repeats
-$minutes   = [math]::Ceiling($totalRuns * ($Duration + 35) / 60)
+$minutes   = [math]::Ceiling($totalRuns * ($Duration + 35 + 4 * $NavCycles + 20) / 60)
 
 Write-Host ""
 Write-Host "============================================"
-Write-Host " EcoLearn ablation (video scenario)"
+Write-Host " EcoLearn ablation (navigation + video)"
 Write-Host " Design: $Design | Configs: $($configs.Count) | Repeats: $Repeats"
 Write-Host " Runs: $totalRuns | about $minutes minutes"
 Write-Host " Seed: $Seed"
@@ -385,61 +460,45 @@ try {
             Write-Host ""
             Write-Host ("---- Run {0}/{1} | rep {2} | {3} ({4}) ----" -f $runNo, $totalRuns, $rep, $config, $code)
 
-            & $adb shell dumpsys batterystats --reset | Out-Null
             $batteryStart = Get-BatteryLevel
+            $runInfo = @{ Run = $runNo; Repeat = $rep; Config = $config; Code = $code }
 
-            Open-VideoScenario -Config $config
+            # ---------- Phase 1: navigation ----------
+            Start-App -Config $config
+            Tap-Screen -X $lessonsNavX -Y $lessonsNavY -Wait 3
 
-            $appPid = ((& $adb shell pidof $package 2>$null) -join " ").Trim()
-            if ([string]::IsNullOrWhiteSpace($appPid)) {
+            $appPid = Get-AppPid
+            if (-not $appPid) {
                 Write-Host "ERROR: EcoLearn is not running. Run skipped."
                 continue
             }
-            $appPid = ($appPid -split "\s+")[0]
 
+            & $adb shell dumpsys batterystats --reset | Out-Null
+            $navLoop = Start-NavigationLoop
+            $nav = Measure-Phase -Phase "Navigation" -AppPid $appPid -RunInfo $runInfo -Loop $navLoop
+            $navMah = Get-EstimatedMah -BsUid $bsUid -RunNo "${runNo}_nav"
+
+            # ---------- Phase 2: video ----------
+            # Restarts the app, so navigation cannot affect it
+            Open-VideoScenario -Config $config
+
+            $appPid = Get-AppPid
+            if (-not $appPid) {
+                Write-Host "ERROR: EcoLearn is not running. Run skipped."
+                continue
+            }
+
+            # Reset after Play: this mAh covers playback only
+            & $adb shell dumpsys batterystats --reset | Out-Null
             Start-Sleep -Seconds 3
 
-            $cpuValues = @()
-            $devValues = @()
-            $memValues = @()
-            $sw = [System.Diagnostics.Stopwatch]::StartNew()
-            $i = 0
-            while ($sw.Elapsed.TotalSeconds -lt $Duration) {
-                $i++
-                $cpuResult = Get-CpuPercent -AppPid $appPid
-                $cpu = $cpuResult.App
-                $dev = $cpuResult.Device
-                $mem = $null
-                if (($i % $memoryEverySeconds) -eq 1) { $mem = Get-MemoryPssKb }
-
-                if ($null -ne $cpu) { $cpuValues += $cpu }
-                if ($null -ne $dev) { $devValues += $dev }
-                if ($null -ne $mem) { $memValues += $mem }
-
-                $samples.Add([PSCustomObject]@{
-                    Run         = $runNo
-                    Repeat      = $rep
-                    Config      = $config
-                    Code        = $code
-                    Second      = [math]::Round($sw.Elapsed.TotalSeconds, 1)
-                    CPU_Percent        = $cpu
-                    Device_CPU_Percent = $dev
-                    PSS_KB             = $mem
-                })
-            }
-            $actualSeconds = [math]::Round($sw.Elapsed.TotalSeconds, 1)
+            $video = Measure-Phase -Phase "Video" -AppPid $appPid -RunInfo $runInfo -Seconds $Duration
 
             # Leaving the video page writes the "Video Session" row
             Tap-Screen -X $backX -Y $backY -Wait 2
 
-            $mah = Get-EstimatedMah -BsUid $bsUid -RunNo $runNo
+            $mah = Get-EstimatedMah -BsUid $bsUid -RunNo "${runNo}_video"
             $batteryEnd = Get-BatteryLevel
-
-            $avgCpu = if ($cpuValues.Count) { ($cpuValues | Measure-Object -Average).Average } else { $null }
-            $maxCpu = if ($cpuValues.Count) { ($cpuValues | Measure-Object -Maximum).Maximum } else { $null }
-            $avgDev = if ($devValues.Count) { ($devValues | Measure-Object -Average).Average } else { $null }
-            $avgMem = if ($memValues.Count) { ($memValues | Measure-Object -Average).Average } else { $null }
-            $maxMem = if ($memValues.Count) { ($memValues | Measure-Object -Maximum).Maximum } else { $null }
 
             $summary.Add([PSCustomObject]@{
                 Run              = $runNo
@@ -447,20 +506,29 @@ try {
                 Position         = $pos + 1
                 Config           = $config
                 Code             = $code
-                CPU_Avg_Percent  = $avgCpu
-                CPU_Max_Percent  = $maxCpu
-                Device_CPU_Avg_Percent = $avgDev
-                PSS_Avg_KB       = $avgMem
-                PSS_Max_KB       = $maxMem
+                CPU_Avg_Percent  = $video.CpuAvg
+                CPU_Max_Percent  = $video.CpuMax
+                Device_CPU_Avg_Percent = $video.DevAvg
+                PSS_Avg_KB       = $video.MemAvg
+                PSS_Max_KB       = $video.MemMax
                 Est_Energy_mAh   = $mah
                 Battery_Start    = $batteryStart
                 Battery_End      = $batteryEnd
-                CPU_Samples      = $cpuValues.Count
-                Actual_Seconds   = $actualSeconds
+                CPU_Samples      = $video.Count
+                Actual_Seconds   = $video.Seconds
+                Nav_CPU_Avg_Percent        = $nav.CpuAvg
+                Nav_CPU_Max_Percent        = $nav.CpuMax
+                Nav_Device_CPU_Avg_Percent = $nav.DevAvg
+                Nav_PSS_Avg_KB             = $nav.MemAvg
+                Nav_PSS_Max_KB             = $nav.MemMax
+                Nav_Est_Energy_mAh         = $navMah
+                Nav_CPU_Samples            = $nav.Count
+                Nav_Seconds                = $nav.Seconds
                 Time             = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
             })
 
-            Write-Host ("App CPU {0:N2} % | Device CPU {1:N2} % | PSS {2:N0} KB | est. {3} mAh" -f $avgCpu, $avgDev, $avgMem, $mah)
+            Write-Host ("Navigation: app CPU {0:N2} % | device CPU {1:N2} % | PSS {2:N0} KB | est. {3} mAh" -f $nav.CpuAvg, $nav.DevAvg, $nav.MemAvg, $navMah)
+            Write-Host ("Video     : app CPU {0:N2} % | device CPU {1:N2} % | PSS {2:N0} KB | est. {3} mAh" -f $video.CpuAvg, $video.DevAvg, $video.MemAvg, $mah)
 
             # Save after every run, so a crash loses nothing
             $summary | Export-Csv -Path $summaryCsv -NoTypeInformation

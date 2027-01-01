@@ -38,6 +38,10 @@ METRICS = {
     "Device_CPU_Avg_Percent": "Device CPU (%, includes video decoding)",
     "PSS_Avg_KB": "Memory PSS (KB)",
     "Est_Energy_mAh": "Estimated energy (mAh)",
+    "Nav_CPU_Avg_Percent": "Navigation: app CPU (%)",
+    "Nav_Device_CPU_Avg_Percent": "Navigation: device CPU (%)",
+    "Nav_PSS_Avg_KB": "Navigation: memory PSS (KB)",
+    "Nav_Est_Energy_mAh": "Navigation: estimated energy (mAh)",
 }
 
 
