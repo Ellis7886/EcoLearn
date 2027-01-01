@@ -110,7 +110,7 @@ if ($Device -eq "Phone") {
     $lessonsNavX = 410; $lessonsNavY = 2274
     $lessonX     = 663; $lessonY     = 574
     $chapterX    = 785; $chapterY    = 447
-    $videoX      = 596; $videoY      = 716
+    $videoX      = 540; $videoY      = 1121
     $playX       = 551; $playY       = 1183
     $backX       = 77;  $backY       = 198
 } else {
